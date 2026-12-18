@@ -1,0 +1,303 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'nuriddinlegend0101@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Entity Blueprint Validators
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'displayName', 'email', 'preferredVariant',
+        'favoriteToolIds', 'recentToolIds', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'displayName', 'email', 'photoUrl', 'bio',
+        'preferredVariant', 'favoriteToolIds', 'recentToolIds',
+        'createdAt', 'updatedAt'
+      ])
+      && data.uid is string
+      && data.uid == userId
+      && data.uid.size() >= 1 && data.uid.size() <= 128
+      && data.displayName is string
+      && data.displayName.size() >= 1 && data.displayName.size() <= 80
+      && data.email is string
+      && data.email.size() >= 3 && data.email.size() <= 200
+      && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500))
+      && (!('bio' in data) || (data.bio is string && data.bio.size() <= 300))
+      && data.preferredVariant in ['midnight', 'editorial']
+      && data.favoriteToolIds is list && data.favoriteToolIds.size() <= 200
+      && (data.favoriteToolIds.size() == 0 || (data.favoriteToolIds[0] is string && data.favoriteToolIds[0].size() <= 80))
+      && data.recentToolIds is list && data.recentToolIds.size() <= 20
+      && (data.recentToolIds.size() == 0 || (data.recentToolIds[0] is string && data.recentToolIds[0].size() <= 80))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidCreation(data, userId) {
+      return data.keys().hasAll(['ownerId', 'toolId', 'toolTitle', 'title', 'summary', 'createdAt'])
+      && data.keys().hasOnly(['ownerId', 'toolId', 'toolTitle', 'title', 'summary', 'createdAt'])
+      && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+      && data.toolId is string && data.toolId.size() >= 1 && data.toolId.size() <= 80 && data.toolId.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.toolTitle is string && data.toolTitle.size() >= 1 && data.toolTitle.size() <= 120
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+      && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 2000
+      && data.createdAt is timestamp;
+    }
+
+    function isValidImageHistory(data, userId) {
+      return data.keys().hasAll(['ownerId', 'prompt', 'stylePreset', 'aspectRatio', 'mode', 'title', 'createdAt'])
+      && data.keys().hasOnly(['ownerId', 'prompt', 'stylePreset', 'aspectRatio', 'mode', 'title', 'svgMarkup', 'createdAt'])
+      && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+      && data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 500
+      && data.stylePreset is string && data.stylePreset.size() >= 1 && data.stylePreset.size() <= 60
+      && data.aspectRatio is string && data.aspectRatio.size() >= 1 && data.aspectRatio.size() <= 16
+      && data.mode is string && data.mode.size() >= 1 && data.mode.size() <= 30
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+      && (!('svgMarkup' in data) || (data.svgMarkup is string && data.svgMarkup.size() <= 32000))
+      && data.createdAt is timestamp;
+    }
+
+    function isValidWatchlistVideo(data, userId) {
+      return data.keys().hasAll(['ownerId', 'videoId', 'title', 'channelTitle', 'thumbnailUrl', 'watchUrl', 'savedAt'])
+      && data.keys().hasOnly(['ownerId', 'videoId', 'title', 'channelTitle', 'thumbnailUrl', 'watchUrl', 'durationLabel', 'viewCountLabel', 'savedAt'])
+      && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+      && data.videoId is string && data.videoId.size() >= 1 && data.videoId.size() <= 40 && data.videoId.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+      && data.channelTitle is string && data.channelTitle.size() >= 1 && data.channelTitle.size() <= 120
+      && data.thumbnailUrl is string && data.thumbnailUrl.size() >= 1 && data.thumbnailUrl.size() <= 400
+      && data.watchUrl is string && data.watchUrl.size() >= 1 && data.watchUrl.size() <= 400
+      && (!('durationLabel' in data) || (data.durationLabel is string && data.durationLabel.size() <= 24))
+      && (!('viewCountLabel' in data) || (data.viewCountLabel is string && data.viewCountLabel.size() <= 40))
+      && data.savedAt is timestamp;
+    }
+
+    function isValidGameProgress(data, userId) {
+      return data.keys().hasAll(['ownerId', 'gameId', 'bestScore', 'lowerIsBetter', 'gamesPlayed', 'achievements', 'updatedAt'])
+      && data.keys().hasOnly(['ownerId', 'gameId', 'bestScore', 'lowerIsBetter', 'gamesPlayed', 'lastDifficulty', 'achievements', 'updatedAt'])
+      && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+      && data.gameId is string && data.gameId.size() >= 1 && data.gameId.size() <= 60 && data.gameId.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.bestScore is number && data.bestScore >= -1000000 && data.bestScore <= 100000000
+      && data.lowerIsBetter is bool
+      && data.gamesPlayed is int && data.gamesPlayed >= 0 && data.gamesPlayed <= 1000000
+      && (!('lastDifficulty' in data) || (data.lastDifficulty is string && data.lastDifficulty.size() <= 30))
+      && data.achievements is list && data.achievements.size() <= 24
+      && (data.achievements.size() == 0 || (data.achievements[0] is string && data.achievements[0].size() <= 60))
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidActivityEntry(data, userId) {
+      return data.keys().hasAll(['ownerId', 'kind', 'targetId', 'label', 'createdAt'])
+      && data.keys().hasOnly(['ownerId', 'kind', 'targetId', 'label', 'detail', 'createdAt'])
+      && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+      && data.kind in ['tool_open', 'creation', 'game', 'image', 'video', 'search', 'ai_ask']
+      && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 120
+      && data.label is string && data.label.size() >= 1 && data.label.size() <= 180
+      && (!('detail' in data) || (data.detail is string && data.detail.size() <= 400))
+      && data.createdAt is timestamp;
+    }
+
+    // Connection probe document (no PII)
+    match /test/connection {
+      allow get: if isSignedIn();
+      allow list, write: if false;
+    }
+
+    // Admin registry (explicit UID elevation table, server/admin controlled)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if false;
+      allow create, update, delete: if isValidId(adminId) && isAdmin();
+    }
+
+    // User Profiles (PII isolated to verified owner or verified admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() && resource.data.uid is string;
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            isVerifiedOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoUrl', 'bio', 'preferredVariant',
+              'favoriteToolIds', 'recentToolIds', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(userId) && (isVerifiedOwner(userId) || isAdmin());
+
+      // Master Gate Subcollection: Saved Creations
+      match /creations/{creationId} {
+        allow get: if isValidId(userId) && isValidId(creationId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (
+          (isSignedIn() && resource.data.ownerId == request.auth.uid) || isAdmin()
+        );
+        allow create: if isValidId(userId) && isValidId(creationId)
+          && isVerifiedOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidCreation(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(creationId) && (isVerifiedOwner(userId) || isAdmin());
+      }
+
+      // Master Gate Subcollection: Image History
+      match /imageHistory/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (
+          (isSignedIn() && resource.data.ownerId == request.auth.uid) || isAdmin()
+        );
+        allow create: if isValidId(userId) && isValidId(itemId)
+          && isVerifiedOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidImageHistory(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(itemId) && (isVerifiedOwner(userId) || isAdmin());
+      }
+
+      // Master Gate Subcollection: YouTube Watchlist
+      match /watchlist/{videoId} {
+        allow get: if isValidId(userId) && isValidId(videoId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (
+          (isSignedIn() && resource.data.ownerId == request.auth.uid) || isAdmin()
+        );
+        allow create: if isValidId(userId) && isValidId(videoId)
+          && isVerifiedOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidWatchlistVideo(incoming(), userId)
+          && incoming().savedAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(videoId) && (isVerifiedOwner(userId) || isAdmin());
+      }
+
+      // Master Gate Subcollection: Game Stats & Achievements
+      match /gameStats/{gameId} {
+        allow get: if isValidId(userId) && isValidId(gameId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (
+          (isSignedIn() && resource.data.ownerId == request.auth.uid) || isAdmin()
+        );
+        allow create: if isValidId(userId) && isValidId(gameId)
+          && isVerifiedOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidGameProgress(incoming(), userId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(gameId)
+          && isValidGameProgress(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().gameId == existing().gameId
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() || (
+              isVerifiedOwner(userId)
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'bestScore', 'lowerIsBetter', 'gamesPlayed', 'lastDifficulty', 'achievements', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isValidId(userId) && isValidId(gameId) && (isVerifiedOwner(userId) || isAdmin());
+      }
+
+      // Master Gate Subcollection: Activity Timeline
+      match /activity/{activityId} {
+        allow get: if isValidId(userId) && isValidId(activityId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (
+          (isSignedIn() && resource.data.ownerId == request.auth.uid) || isAdmin()
+        );
+        allow create: if isValidId(userId) && isValidId(activityId)
+          && isVerifiedOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidActivityEntry(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(activityId) && (isVerifiedOwner(userId) || isAdmin());
+      }
+
+      // Master Gate Subcollection: Saved AI Studio Threads
+      match /chatThreads/{threadId} {
+        allow get: if isValidId(userId) && isValidId(threadId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (
+          (isSignedIn() && resource.data.ownerId == request.auth.uid) || isAdmin()
+        );
+        allow create, update: if isValidId(userId) && isValidId(threadId)
+          && isVerifiedOwner(userId)
+          && incoming().ownerId == userId
+          && incoming().title is string
+          && incoming().title.size() >= 1 && incoming().title.size() <= 140
+          && incoming().updatedAt == request.time;
+        allow delete: if isValidId(userId) && isValidId(threadId) && (isVerifiedOwner(userId) || isAdmin());
+      }
+
+      // Master Gate Subcollection: Pinned AI Outputs
+      match /pinnedItems/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (
+          (isSignedIn() && resource.data.ownerId == request.auth.uid) || isAdmin()
+        );
+        allow create: if isValidId(userId) && isValidId(itemId)
+          && isVerifiedOwner(userId)
+          && incoming().ownerId == userId
+          && incoming().title is string
+          && incoming().title.size() >= 1 && incoming().title.size() <= 160
+          && incoming().content is string
+          && incoming().content.size() >= 1 && incoming().content.size() <= 12000
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(itemId) && (isVerifiedOwner(userId) || isAdmin());
+      }
+    }
+
+    // Account Tiers (Read-only for owner; strictly admin-controlled writes — no self-upgrade)
+    match /userTiers/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(userId) && isAdmin();
+    }
+  }
+}

@@ -1,0 +1,131 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes bh-rise-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes bh-sweep-bar {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+@keyframes bh-intro-fill {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes bh-tile-pop {
+  0% {
+    transform: scale(0.84);
+    opacity: 0.55;
+  }
+  70% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes bh-shake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  12% { transform: translate3d(-8px, 5px, 0) scale(1.015); }
+  25% { transform: translate3d(9px, -6px, 0) scale(1.02); }
+  38% { transform: translate3d(-7px, -4px, 0) scale(1.015); }
+  52% { transform: translate3d(6px, 5px, 0) scale(1.01); }
+  68% { transform: translate3d(-4px, 2px, 0); }
+  84% { transform: translate3d(3px, -2px, 0); }
+}
+
+@keyframes bh-rainbow-spin {
+  0% { filter: hue-rotate(0deg); }
+  100% { filter: hue-rotate(360deg); }
+}
+
+.bh-rise-in {
+  animation: bh-rise-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bh-sweep-bar {
+  animation: bh-sweep-bar 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.bh-intro-fill {
+  transform-origin: left center;
+  animation: bh-intro-fill 2.1s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
+}
+
+.bh-tile-pop {
+  animation: bh-tile-pop 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bh-shake {
+  animation: bh-shake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.bh-rainbow-ring {
+  background: conic-gradient(from 0deg, #ff3b30, #ff9500, #ffcc00, #34c759, #00c7be, #30b0c7, #af52de, #ff2d55, #ff3b30);
+  animation: bh-rainbow-spin 4s linear infinite;
+}
+
+.bh-card-3d {
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+::selection {
+  background-color: rgba(249, 115, 22, 0.32);
+  color: #fff7ed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

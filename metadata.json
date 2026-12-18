@@ -1,0 +1,6 @@
+{
+  "name": "BoredHumans 2.0",
+  "description": "An interactive AI playground and curiosity workbench with two distinct visual variants, real-time physics toys, and creative generators.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
